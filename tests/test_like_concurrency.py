@@ -26,6 +26,18 @@ async def _fire_ten(post_id, request_headers, count: int):
         return await asyncio.gather(*calls)
 
 
+async def _fire_ten_unlikes(post_id, request_headers, count: int):
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(
+        transport=transport, base_url="http://testservice", timeout=60.0
+    ) as client:
+        calls = [
+            client.delete(f"/api/mini/posts/{post_id}/like", headers=request_headers)
+            for _ in range(count)
+        ]
+        return await asyncio.gather(*calls)
+
+
 def test_ten_concurrent_http_likes_increment_once(client, make_post, db):
     post = make_post(like_count=0)
     member = new_member()
@@ -90,3 +102,28 @@ def test_concurrent_like_after_cancel_increments_once(client, make_post, db, mak
     assert get_count(db, post.id) == 1
     assert like_rows(db, post.id) == (1, 1)
     record("AC1", "软删记录上并发点赞后 like_count", 1, get_count(db, post.id))
+
+def test_concurrent_unlikes_decrement_once(make_post, db, make_like):
+    """预置 1 条有效点赞，10 个并发 DELETE：全部 200 liked=false，计数只减 1 次。
+
+    unlike 是单条带谓词 UPDATE（deleted_at IS NULL）+ RETURNING：并发时只有
+    真正把「有效」翻成「已删」的那条语句返回行，其余语句在 READ COMMITTED 下
+    重新求值谓词时已看不到该行，因此不会重复减计数。
+    """
+    post = make_post(like_count=1)
+    member = new_member()
+    make_like(post.id, member, post.site_id)  # 1 条有效点赞
+    responses = asyncio.run(_fire_ten_unlikes(post.id, headers(member, post.site_id), 10))
+
+    codes = [response.status_code for response in responses]
+    assert codes == [200] * 10, codes
+    bodies = [response.json() for response in responses]
+    assert all(body["liked"] is False for body in bodies), bodies
+    assert all(body["like_count"] == 0 for body in bodies), bodies
+
+    assert get_count(db, post.id) == 0
+    assert like_rows(db, post.id) == (1, 0)
+
+    record("AC1", "并发 10 次 DELETE 的返回码", "10x200", f"{codes.count(200)}x200")
+    record("AC1", "并发 10 次 DELETE 后 like_count", 0, get_count(db, post.id))
+    record("AC1", "并发 10 次 DELETE 后有效记录/总行", "0 / 1", "0 / 1")

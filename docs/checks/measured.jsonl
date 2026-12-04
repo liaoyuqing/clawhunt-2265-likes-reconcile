@@ -6,6 +6,9 @@
 {"ac": "AC1", "item": "10 连接并发后 like_count", "expected": "1", "actual": "1", "evidence": "docs/checks/pytest.log"}
 {"ac": "AC1", "item": "10 连接并发后各连接返回值", "expected": "均为 (True, 1)", "actual": "[(True, 1)]", "evidence": "docs/checks/pytest.log"}
 {"ac": "AC1", "item": "软删记录上并发点赞后 like_count", "expected": "1", "actual": "1", "evidence": "docs/checks/pytest.log"}
+{"ac": "AC1", "item": "并发 10 次 DELETE 的返回码", "expected": "10x200", "actual": "10x200", "evidence": "docs/checks/pytest.log"}
+{"ac": "AC1", "item": "并发 10 次 DELETE 后 like_count", "expected": "0", "actual": "0", "evidence": "docs/checks/pytest.log"}
+{"ac": "AC1", "item": "并发 10 次 DELETE 后有效记录/总行", "expected": "0 / 1", "actual": "0 / 1", "evidence": "docs/checks/pytest.log"}
 {"ac": "AC2", "item": "重复点赞后 like_count", "expected": "1", "actual": "1", "evidence": "docs/checks/pytest.log"}
 {"ac": "AC2", "item": "重复点赞后有效点赞记录数", "expected": "1", "actual": "1", "evidence": "docs/checks/pytest.log"}
 {"ac": "AC2", "item": "点赞-取消-再点赞后 like_count", "expected": "1", "actual": "1", "evidence": "docs/checks/pytest.log"}
@@ -30,12 +33,18 @@
 {"ac": "AC3", "item": "跨站点点赞返回码（租户隔离）", "expected": "404", "actual": "404", "evidence": "docs/checks/pytest.log"}
 {"ac": "AC3", "item": "对照组：published 点赞返回码", "expected": "200", "actual": "200", "evidence": "docs/checks/pytest.log"}
 {"ac": "限流", "item": "第 31 次操作返回码", "expected": "429", "actual": "429", "evidence": "docs/checks/pytest.log"}
-{"ac": "限流", "item": "429 响应 X-RateLimit-Reset（秒）", "expected": "1..60", "actual": "40", "evidence": "docs/checks/pytest.log"}
+{"ac": "限流", "item": "429 响应 X-RateLimit-Reset（秒）", "expected": "1..60", "actual": "37", "evidence": "docs/checks/pytest.log"}
 {"ac": "限流", "item": "429 后 like_count 未被改动", "expected": "1", "actual": "1", "evidence": "docs/checks/pytest.log"}
 {"ac": "限流", "item": "另一个会员不受前一会员窗口影响", "expected": "200", "actual": "200", "evidence": "docs/checks/pytest.log"}
 {"ac": "限流", "item": "窗口键 TTL（秒）", "expected": "0 < ttl <= 60", "actual": "59", "evidence": "docs/checks/pytest.log"}
+{"ac": "限流", "item": "40 并发 hit 的放行/拒绝数", "expected": "30 / 10", "actual": "30 / 10", "evidence": "docs/checks/pytest.log"}
+{"ac": "限流", "item": "40 并发 hit 后窗口 ZCARD", "expected": "30", "actual": "30", "evidence": "docs/checks/pytest.log"}
+{"ac": "限流", "item": "单条 Lua EVAL 的硬上限", "expected": "30", "actual": "30", "evidence": "docs/checks/pytest.log"}
 {"ac": "AC1", "item": "HTTP 层 10 并发后 like_count / 有效记录", "expected": "1 / 1", "actual": "1 / 1", "evidence": "docs/checks/concurrency.log"}
 {"ac": "AC1", "item": "数据库层 10 连接并发后 like_count / 有效记录", "expected": "1 / 1", "actual": "1 / 1", "evidence": "docs/checks/concurrency.log"}
+{"ac": "AC1", "item": "并发 10 次 unlike 后 like_count / 有效记录", "expected": "0 / 0", "actual": "0 / 0", "evidence": "docs/checks/concurrency.log"}
+{"ac": "限流", "item": "空窗口 40 并发 hit 放行/拒绝数", "expected": "30 / 10", "actual": "30 / 10", "evidence": "docs/checks/concurrency.log"}
+{"ac": "限流", "item": "40 并发 hit 后 ZCARD", "expected": "30", "actual": "30", "evidence": "docs/checks/concurrency.log"}
 {"ac": "限流", "item": "第 31 次操作返回码", "expected": "429", "actual": "429", "evidence": "docs/checks/rate-limit.log"}
 {"ac": "AC4", "item": "对账 --apply 末行输出", "expected": "修正 2 条", "actual": "修正 2 条", "evidence": "docs/checks/reconcile.log"}
 {"ac": "AC4", "item": "改错计数修正结果", "expected": "3 / 0", "actual": "3 / 0", "evidence": "docs/checks/reconcile.log"}

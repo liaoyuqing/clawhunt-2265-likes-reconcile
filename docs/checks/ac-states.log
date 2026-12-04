@@ -9,8 +9,12 @@ AC1 | 并发后点赞记录总行数 | 1 | 1 | docs/checks/pytest.log
 AC1 | 10 连接并发后 like_count | 1 | 1 | docs/checks/pytest.log
 AC1 | 10 连接并发后各连接返回值 | 均为 (True, 1) | [(True, 1)] | docs/checks/pytest.log
 AC1 | 软删记录上并发点赞后 like_count | 1 | 1 | docs/checks/pytest.log
+AC1 | 并发 10 次 DELETE 的返回码 | 10x200 | 10x200 | docs/checks/pytest.log
+AC1 | 并发 10 次 DELETE 后 like_count | 0 | 0 | docs/checks/pytest.log
+AC1 | 并发 10 次 DELETE 后有效记录/总行 | 0 / 1 | 0 / 1 | docs/checks/pytest.log
 AC1 | HTTP 层 10 并发后 like_count / 有效记录 | 1 / 1 | 1 / 1 | docs/checks/concurrency.log
 AC1 | 数据库层 10 连接并发后 like_count / 有效记录 | 1 / 1 | 1 / 1 | docs/checks/concurrency.log
+AC1 | 并发 10 次 unlike 后 like_count / 有效记录 | 0 / 0 | 0 / 0 | docs/checks/concurrency.log
 AC2 | 重复点赞后 like_count | 1 | 1 | docs/checks/pytest.log
 AC2 | 重复点赞后有效点赞记录数 | 1 | 1 | docs/checks/pytest.log
 AC2 | 点赞-取消-再点赞后 like_count | 1 | 1 | docs/checks/pytest.log
@@ -37,11 +41,16 @@ AC4 | 已软删动态与其它站点不被对账改写 | 5 / 9 | 5 / 9 | docs/ch
 AC4 | 对账 --apply 末行输出 | 修正 2 条 | 修正 2 条 | docs/checks/reconcile.log
 AC4 | 改错计数修正结果 | 3 / 0 | 3 / 0 | docs/checks/reconcile.log
 限流 | 第 31 次操作返回码 | 429 | 429 | docs/checks/pytest.log
-限流 | 429 响应 X-RateLimit-Reset（秒） | 1..60 | 40 | docs/checks/pytest.log
+限流 | 429 响应 X-RateLimit-Reset（秒） | 1..60 | 37 | docs/checks/pytest.log
 限流 | 429 后 like_count 未被改动 | 1 | 1 | docs/checks/pytest.log
 限流 | 另一个会员不受前一会员窗口影响 | 200 | 200 | docs/checks/pytest.log
 限流 | 窗口键 TTL（秒） | 0 < ttl <= 60 | 59 | docs/checks/pytest.log
+限流 | 40 并发 hit 的放行/拒绝数 | 30 / 10 | 30 / 10 | docs/checks/pytest.log
+限流 | 40 并发 hit 后窗口 ZCARD | 30 | 30 | docs/checks/pytest.log
+限流 | 单条 Lua EVAL 的硬上限 | 30 | 30 | docs/checks/pytest.log
+限流 | 空窗口 40 并发 hit 放行/拒绝数 | 30 / 10 | 30 / 10 | docs/checks/concurrency.log
+限流 | 40 并发 hit 后 ZCARD | 30 | 30 | docs/checks/concurrency.log
 限流 | 第 31 次操作返回码 | 429 | 429 | docs/checks/rate-limit.log
-RESULT: PASS rows=41 missing=[]
+RESULT: PASS rows=50 missing=[]
 AC_STATES_OK
 EXIT=0

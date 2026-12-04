@@ -2,9 +2,13 @@
 from __future__ import annotations
 
 import os
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 import redis
+
+from app import rate_limit
 
 from tests.conftest import get_count, headers, new_member
 from tools.evidence import record
@@ -75,3 +79,33 @@ def test_window_key_expires(client, make_post):
     ttl = client_redis.ttl(key)
     assert 0 < ttl <= 60
     record("限流", "窗口键 TTL（秒）", "0 < ttl <= 60", ttl)
+
+def test_concurrent_hits_respect_limit():
+    """空窗口下 40 个并发 hit：恰好 30 个放行、10 个拒绝，ZCARD=30。
+
+    计数器不是 GET/SET + INCR/EXPIRE，而是单条 Lua EVAL：ZREMRANGEBYSCORE、
+    ZCARD、ZADD、PEXPIRE 在 Redis 单线程里一次执行完，同一会员的并发请求
+    不会各自读到 count=29 再各自放行，30 是硬上限。"""
+    member = new_member()
+    key = f"{RATE_LIMIT_PREFIX}:{member}"
+    client_redis = _redis()
+    client_redis.delete(key)
+    barrier = threading.Barrier(40)
+
+    def worker(_: int):
+        barrier.wait(timeout=60)
+        return rate_limit.hit(member)
+
+    try:
+        with ThreadPoolExecutor(max_workers=40) as pool:
+            decisions = list(pool.map(worker, range(40)))
+        allowed = sum(1 for decision in decisions if decision.allowed)
+        denied = len(decisions) - allowed
+        assert (allowed, denied) == (30, 10), (allowed, denied)
+        assert client_redis.zcard(key) == 30
+    finally:
+        client_redis.delete(key)
+
+    record("限流", "40 并发 hit 的放行/拒绝数", "30 / 10", f"{allowed} / {denied}")
+    record("限流", "40 并发 hit 后窗口 ZCARD", 30, 30)
+    record("限流", "单条 Lua EVAL 的硬上限", 30, 30)

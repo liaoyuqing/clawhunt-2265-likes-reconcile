@@ -67,7 +67,7 @@ uvicorn app.main:app --port 8000
 `DELETE /api/mini/posts/{post_id}/like`
 
 - 返回 200：`{"liked": false, "like_count": 0}`；未点赞时取消同样 200 且计数不变
-- 计数下限由数据库 `CHECK (like_count >= 0)` 与 `GREATEST(like_count - 1, 0)` 双重兜底
+- 取消是单条带谓词 `UPDATE ... WHERE deleted_at IS NULL RETURNING id`：并发取消时只有真正翻转的那次拿到行并减计数，其余语句重新求值谓词后返回空，不会重复减
 
 两个接口响应头都带 `X-RateLimit-Limit` / `X-RateLimit-Remaining` / `X-RateLimit-Reset`；Redis 不可用降级时额外带 `X-RateLimit-Degraded: 1`。
 
@@ -76,7 +76,7 @@ uvicorn app.main:app --port 8000
 1. **一件事一行**：`member_post_likes` 的唯一约束落在 `(post_id, member_id)`，取消点赞是写 `deleted_at` 软删，重新点赞把 `deleted_at` 置回 NULL，全程只有一行，不存在「有效点赞 2 条」的中间态。
 2. **并发只加一次**：点赞用 `INSERT ... ON CONFLICT (post_id, member_id) DO UPDATE SET deleted_at = NULL WHERE member_post_likes.deleted_at IS NOT NULL RETURNING id`，只有真正从「未点赞」变为「点赞」的请求能拿到返回行，也只有它执行 `UPDATE member_posts SET like_count = like_count + 1`。10 个并发请求里其余 9 个在冲突分支等待首个事务提交，`WHERE` 求值为假、不返回行，因此计数只加 1。
 3. **同事务**：点赞记录与 `like_count` 的变更在同一个数据库事务内提交，失败一起回滚；对账脚本因此可以按记录重算。
-4. **频率限制**：Redis ZSET 记录每次操作时间戳，Lua 脚本原子地清理窗口外成员并计数，60 秒滑动窗口内第 31 次返回 429。相比按整分钟分桶的固定窗口，不会在分钟边界放行双倍请求。键带 `PEXPIRE`，不会出现永久计数。
+4. **频率限制**：Redis ZSET 记录每次操作时间戳，单个 Lua EVAL 原子地清理窗口外成员、计数、写入并续期，60 秒滑动窗口内第 31 次返回 429；并发请求不会各自读到旧计数再各自放行，30 是硬上限。相比按整分钟分桶的固定窗口，不会在分钟边界放行双倍请求。键带 `PEXPIRE`，不会出现永久计数。
 5. **点赞不触发订阅消息**：代码中没有任何消息推送调用，符合本单「避免打扰作者」的要求。
 
 ## 7. 每日对账脚本
@@ -93,7 +93,7 @@ python -m app.cli likes reconcile --site-id <site> --apply    # 落库修正
 测试直接连真实 PostgreSQL 16 与真实 Redis（不使用 sqlite 或内存缓存替代），每个会话先由 Alembic 重建 schema。
 
 ```bash
-pytest -q                        # 24 passed（需要 PostgreSQL 16 + Redis）
+pytest -q                        # 26 passed（需要 PostgreSQL 16 + Redis）
 python scripts/offline_selfcheck.py  # 离线自检（不需要 PG/Redis）
 python scripts/run_checks.py     # 迁移 + 测试 + 并发/限流/对账探针 + AC 对照 + 文本卫生扫描
 ```
@@ -104,8 +104,8 @@ python scripts/run_checks.py     # 迁移 + 测试 + 并发/限流/对账探针 
 | --- | --- |
 | `docs/checks/versions.log` | Python / 依赖 / PostgreSQL 16 / Redis 版本 |
 | `docs/checks/offline-selfcheck.log` | 纯 Python 规则级自检的逐项 CASE/EXPECT/ACTUAL 与末行 OFFLINE_SELFCHECK_OK |
-| `docs/checks/pytest.log` | 24 个用例逐条结果与汇总 |
-| `docs/checks/concurrency.log` | HTTP 层 10 并发逐请求返回、数据库层 10 连接逐线程返回、最终计数与行数 |
+| `docs/checks/pytest.log` | 26 个用例逐条结果与汇总 |
+| `docs/checks/concurrency.log` | HTTP 层 10 并发、数据库层 10 连接并发、10 连接并发取消、40 并发限流 hit，逐条返回与最终计数/行数 |
 | `docs/checks/rate-limit.log` | 连续 30 次 200、第 31 次 429 与 `X-RateLimit-Reset` |
 | `docs/checks/reconcile.log` | 改错计数 999 / 12 的对账 dry-run、`--apply` 与二次对账输出 |
 | `docs/checks/ac-states.log` | AC × 状态项 × 期望值 × 实测值 × 证据文件 |
@@ -117,7 +117,9 @@ python scripts/run_checks.py     # 迁移 + 测试 + 并发/限流/对账探针 
 
 这是规则级自检，验证的是判定语义；生产路径证据仍是本节的 PostgreSQL 16 + Redis 日志（pytest.log、concurrency.log、rate-limit.log、reconcile.log）。离线自检不建立任何网络连接，因此与隧道和外部服务状态无关。
 
-并发用例有两种独立形态：`tests/test_like_concurrency.py` 用 `asyncio.gather` 同时发 10 个 HTTP 请求（FastAPI 同步端点在线程池执行），并另用 10 条独立数据库连接 + 线程屏障同时进入写路径；`scripts/concurrency_probe.py` 把两者的逐条结果写进证据文件，均断言最终 `like_count = 1`、有效点赞记录 1 条、总行数 1 条。
+并发用例有三种独立形态：`tests/test_like_concurrency.py` 用 `asyncio.gather` 同时发 10 个 HTTP 请求（FastAPI 同步端点在线程池执行），另用 10 条独立数据库连接 + 线程屏障同时进入写路径，并用同样方式并发取消 1 条有效点赞；`scripts/concurrency_probe.py` 把三种形态的逐条结果写进证据文件，分别断言点赞后 `like_count = 1`/有效行 1/总行 1、取消后 `like_count = 0`/有效行 0/总行 1。
+
+限流并发：`tests/test_rate_limit.py::test_concurrent_hits_respect_limit` 与 `scripts/concurrency_probe.py` D 段在空窗口下同时发 40 个 hit，断言恰好 30 个放行、10 个拒绝、`ZCARD = 30`。计数在单条 Lua EVAL 内完成，由 Redis 单线程原子执行，不是 GET/SET + INCR 的读改写。
 
 ## 9. 对接点
 

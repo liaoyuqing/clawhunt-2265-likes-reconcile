@@ -1,5 +1,5 @@
 == step: concurrency ==
-# 并发点赞实测 2026-12-05T00:55:56
+# 并发点赞实测 2026-12-05T01:21:21
 # 接口：PUT /api/mini/posts/{id}/like；数据库：PostgreSQL 16；缓存：Redis
 ## A. HTTP 层：同一会员 10 个并发请求（asyncio.gather，同步端点在线程池执行）
 req=01 status=200 liked=True like_count=1
@@ -27,8 +27,27 @@ thread=09 result=(liked=True, like_count=1)
 thread=10 result=(liked=True, like_count=1)
 db like_count=1 total_rows=1 active_rows=1
 B_RESULT=PASS
+## C. 取消点赞：10 条独立连接 + 线程屏障同时 unlike（预置 1 条有效点赞）
+thread=01 result=(liked=False, like_count=0)
+thread=02 result=(liked=False, like_count=0)
+thread=03 result=(liked=False, like_count=0)
+thread=04 result=(liked=False, like_count=0)
+thread=05 result=(liked=False, like_count=0)
+thread=06 result=(liked=False, like_count=0)
+thread=07 result=(liked=False, like_count=0)
+thread=08 result=(liked=False, like_count=0)
+thread=09 result=(liked=False, like_count=0)
+thread=10 result=(liked=False, like_count=0)
+db like_count=0 total_rows=1 active_rows=0
+C_RESULT=PASS
+## D. 频率限制：空窗口 40 个并发 hit（同一会员，单条 Lua EVAL 原子计数）
+allowed=30 denied=10 zcard=30 limit=30
+D_RESULT=PASS
 RESULT: PASS
 CONCURRENCY_OK
 [MEASURED] AC1 | HTTP 层 10 并发后 like_count / 有效记录 | expected=1 / 1 | actual=1 / 1
 [MEASURED] AC1 | 数据库层 10 连接并发后 like_count / 有效记录 | expected=1 / 1 | actual=1 / 1
+[MEASURED] AC1 | 并发 10 次 unlike 后 like_count / 有效记录 | expected=0 / 0 | actual=0 / 0
+[MEASURED] 限流 | 空窗口 40 并发 hit 放行/拒绝数 | expected=30 / 10 | actual=30 / 10
+[MEASURED] 限流 | 40 并发 hit 后 ZCARD | expected=30 | actual=30
 EXIT=0
