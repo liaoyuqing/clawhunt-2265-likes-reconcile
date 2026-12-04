@@ -53,6 +53,7 @@ def main() -> int:
 
     steps = [
         ("versions", [sys.executable, str(ROOT / "scripts" / "versions.py")], "versions.log"),
+        ("offline-selfcheck", [sys.executable, str(ROOT / "scripts" / "offline_selfcheck.py")], "offline-selfcheck.log"),
         ("pytest", [sys.executable, "-m", "pytest", "-v", "--no-header"], "pytest.log"),
         ("concurrency", [sys.executable, str(ROOT / "scripts" / "concurrency_probe.py")], "concurrency.log"),
         ("rate-limit", [sys.executable, str(ROOT / "scripts" / "rate_limit_probe.py")], "rate-limit.log"),

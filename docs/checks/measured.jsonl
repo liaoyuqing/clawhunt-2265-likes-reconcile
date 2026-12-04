@@ -1,0 +1,41 @@
+{"ac": "AC1", "item": "并发 10 次 PUT 的返回码", "expected": "10x200", "actual": "10x200", "evidence": "docs/checks/pytest.log"}
+{"ac": "AC1", "item": "并发 10 次 PUT 各自看到的 like_count", "expected": "均为 1", "actual": "[1, 1, 1, 1, 1, 1, 1, 1, 1, 1]", "evidence": "docs/checks/pytest.log"}
+{"ac": "AC1", "item": "并发后数据库 like_count", "expected": "1", "actual": "1", "evidence": "docs/checks/pytest.log"}
+{"ac": "AC1", "item": "并发后有效点赞记录数", "expected": "1", "actual": "1", "evidence": "docs/checks/pytest.log"}
+{"ac": "AC1", "item": "并发后点赞记录总行数", "expected": "1", "actual": "1", "evidence": "docs/checks/pytest.log"}
+{"ac": "AC1", "item": "10 连接并发后 like_count", "expected": "1", "actual": "1", "evidence": "docs/checks/pytest.log"}
+{"ac": "AC1", "item": "10 连接并发后各连接返回值", "expected": "均为 (True, 1)", "actual": "[(True, 1)]", "evidence": "docs/checks/pytest.log"}
+{"ac": "AC1", "item": "软删记录上并发点赞后 like_count", "expected": "1", "actual": "1", "evidence": "docs/checks/pytest.log"}
+{"ac": "AC2", "item": "重复点赞后 like_count", "expected": "1", "actual": "1", "evidence": "docs/checks/pytest.log"}
+{"ac": "AC2", "item": "重复点赞后有效点赞记录数", "expected": "1", "actual": "1", "evidence": "docs/checks/pytest.log"}
+{"ac": "AC2", "item": "点赞-取消-再点赞后 like_count", "expected": "1", "actual": "1", "evidence": "docs/checks/pytest.log"}
+{"ac": "AC2", "item": "点赞-取消-再点赞后有效记录数", "expected": "1", "actual": "1", "evidence": "docs/checks/pytest.log"}
+{"ac": "AC2", "item": "点赞记录总行数（软删复用一行）", "expected": "1", "actual": "1", "evidence": "docs/checks/pytest.log"}
+{"ac": "AC2", "item": "再次点赞返回体", "expected": "{\"liked\":true,\"like_count\":1}", "actual": "{\"liked\":true,\"like_count\":1}", "evidence": "docs/checks/pytest.log"}
+{"ac": "AC2", "item": "计数为 0 时取消后的 like_count（约束 like_count >= 0）", "expected": "0", "actual": "0", "evidence": "docs/checks/pytest.log"}
+{"ac": "AC4", "item": "对账 --apply 末行输出", "expected": "修正 2 条", "actual": "修正 2 条", "evidence": "docs/checks/pytest.log"}
+{"ac": "AC4", "item": "对账修正后 999 -> 实际有效点赞数", "expected": "2", "actual": "2", "evidence": "docs/checks/pytest.log"}
+{"ac": "AC4", "item": "对账修正后 7 -> 实际有效点赞数", "expected": "0", "actual": "0", "evidence": "docs/checks/pytest.log"}
+{"ac": "AC4", "item": "再次对账末行输出", "expected": "修正 0 条", "actual": "修正 0 条", "evidence": "docs/checks/pytest.log"}
+{"ac": "AC4", "item": "与真实记录一致的行未被改动", "expected": "1", "actual": "1", "evidence": "docs/checks/pytest.log"}
+{"ac": "AC4", "item": "dry-run 默认不写库", "expected": "42", "actual": "42", "evidence": "docs/checks/pytest.log"}
+{"ac": "AC4", "item": "脏值 -5 对账后 like_count", "expected": "1", "actual": "1", "evidence": "docs/checks/pytest.log"}
+{"ac": "AC4", "item": "已软删动态与其它站点不被对账改写", "expected": "5 / 9", "actual": "5 / 9", "evidence": "docs/checks/pytest.log"}
+{"ac": "AC3", "item": "status=removed 点赞返回码", "expected": "404", "actual": "404", "evidence": "docs/checks/pytest.log"}
+{"ac": "AC3", "item": "removed 响应体不含动态标题", "expected": "不含", "actual": "不含", "evidence": "docs/checks/pytest.log"}
+{"ac": "AC3", "item": "status=rejected 点赞返回码", "expected": "404", "actual": "404", "evidence": "docs/checks/pytest.log"}
+{"ac": "AC3", "item": "status=draft 点赞返回码", "expected": "404", "actual": "404", "evidence": "docs/checks/pytest.log"}
+{"ac": "AC3", "item": "已软删动态点赞返回码", "expected": "404", "actual": "404", "evidence": "docs/checks/pytest.log"}
+{"ac": "AC3", "item": "不存在的动态点赞返回码", "expected": "404", "actual": "404", "evidence": "docs/checks/pytest.log"}
+{"ac": "AC3", "item": "跨站点点赞返回码（租户隔离）", "expected": "404", "actual": "404", "evidence": "docs/checks/pytest.log"}
+{"ac": "AC3", "item": "对照组：published 点赞返回码", "expected": "200", "actual": "200", "evidence": "docs/checks/pytest.log"}
+{"ac": "限流", "item": "第 31 次操作返回码", "expected": "429", "actual": "429", "evidence": "docs/checks/pytest.log"}
+{"ac": "限流", "item": "429 响应 X-RateLimit-Reset（秒）", "expected": "1..60", "actual": "42", "evidence": "docs/checks/pytest.log"}
+{"ac": "限流", "item": "429 后 like_count 未被改动", "expected": "1", "actual": "1", "evidence": "docs/checks/pytest.log"}
+{"ac": "限流", "item": "另一个会员不受前一会员窗口影响", "expected": "200", "actual": "200", "evidence": "docs/checks/pytest.log"}
+{"ac": "限流", "item": "窗口键 TTL（秒）", "expected": "0 < ttl <= 60", "actual": "59", "evidence": "docs/checks/pytest.log"}
+{"ac": "AC1", "item": "HTTP 层 10 并发后 like_count / 有效记录", "expected": "1 / 1", "actual": "1 / 1", "evidence": "docs/checks/concurrency.log"}
+{"ac": "AC1", "item": "数据库层 10 连接并发后 like_count / 有效记录", "expected": "1 / 1", "actual": "1 / 1", "evidence": "docs/checks/concurrency.log"}
+{"ac": "限流", "item": "第 31 次操作返回码", "expected": "429", "actual": "429", "evidence": "docs/checks/rate-limit.log"}
+{"ac": "AC4", "item": "对账 --apply 末行输出", "expected": "修正 2 条", "actual": "修正 2 条", "evidence": "docs/checks/reconcile.log"}
+{"ac": "AC4", "item": "改错计数修正结果", "expected": "3 / 0", "actual": "3 / 0", "evidence": "docs/checks/reconcile.log"}

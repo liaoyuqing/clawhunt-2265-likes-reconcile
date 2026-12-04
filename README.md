@@ -93,8 +93,9 @@ python -m app.cli likes reconcile --site-id <site> --apply    # 落库修正
 测试直接连真实 PostgreSQL 16 与真实 Redis（不使用 sqlite 或内存缓存替代），每个会话先由 Alembic 重建 schema。
 
 ```bash
-pytest -q                       # 24 passed
-python scripts/run_checks.py    # 迁移 + 测试 + 并发/限流/对账探针 + AC 对照 + 文本卫生扫描
+pytest -q                        # 24 passed（需要 PostgreSQL 16 + Redis）
+python scripts/offline_selfcheck.py  # 离线自检（不需要 PG/Redis）
+python scripts/run_checks.py     # 迁移 + 测试 + 并发/限流/对账探针 + AC 对照 + 文本卫生扫描
 ```
 
 `run_checks.py` 把每一步的真实输出写到 `docs/checks/`，并追加 `EXIT=` 行：
@@ -102,12 +103,19 @@ python scripts/run_checks.py    # 迁移 + 测试 + 并发/限流/对账探针 +
 | 文件 | 内容 |
 | --- | --- |
 | `docs/checks/versions.log` | Python / 依赖 / PostgreSQL 16 / Redis 版本 |
+| `docs/checks/offline-selfcheck.log` | 纯 Python 规则级自检的逐项 CASE/EXPECT/ACTUAL 与末行 OFFLINE_SELFCHECK_OK |
 | `docs/checks/pytest.log` | 24 个用例逐条结果与汇总 |
 | `docs/checks/concurrency.log` | HTTP 层 10 并发逐请求返回、数据库层 10 连接逐线程返回、最终计数与行数 |
 | `docs/checks/rate-limit.log` | 连续 30 次 200、第 31 次 429 与 `X-RateLimit-Reset` |
 | `docs/checks/reconcile.log` | 改错计数 999 / 12 的对账 dry-run、`--apply` 与二次对账输出 |
 | `docs/checks/ac-states.log` | AC × 状态项 × 期望值 × 实测值 × 证据文件 |
 | `docs/checks/text-scan.log` | 交付物密钥、回环地址、口令、填充词扫描 |
+
+### 8.1 离线自检（不依赖 PostgreSQL / Redis）
+
+`scripts/offline_selfcheck.py` 用纯 Python 复刻接口写路径、对账与限流的判定语义，覆盖：AC1 十次同会员点赞只 +1；AC2 计数 1→0→1 且有效行始终 1 条；AC3 六种不可见状态（removed/rejected/draft/软删/不存在/跨站点）一律拒绝、published 放行；AC4 999→3、12→0 并输出修正条数；限流前 30 次放行、第 31 次拒绝且 `1 <= reset <= 60`。逐项打印 `CASE=... EXPECT=... ACTUAL=...`，任一不符以退出码 1 结束，末行 `OFFLINE_SELFCHECK_OK`。
+
+这是规则级自检，验证的是判定语义；生产路径证据仍是本节的 PostgreSQL 16 + Redis 日志（pytest.log、concurrency.log、rate-limit.log、reconcile.log）。离线自检不建立任何网络连接，因此与隧道和外部服务状态无关。
 
 并发用例有两种独立形态：`tests/test_like_concurrency.py` 用 `asyncio.gather` 同时发 10 个 HTTP 请求（FastAPI 同步端点在线程池执行），并另用 10 条独立数据库连接 + 线程屏障同时进入写路径；`scripts/concurrency_probe.py` 把两者的逐条结果写进证据文件，均断言最终 `like_count = 1`、有效点赞记录 1 条、总行数 1 条。
 

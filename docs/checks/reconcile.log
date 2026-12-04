@@ -1,16 +1,16 @@
 == step: reconcile ==
-# 对账实测 2026-12-04T23:42:22
+# 对账实测 2026-12-05T00:11:19
 # 站点 demo-reconcile：3 条动态，其中 2 条计数被直接改错（999、12），1 条正确（2）
 $ python -m app.cli likes reconcile --site-id demo-reconcile
 站点 demo-reconcile：扫描动态 3 条，差异 2 条
-post 4054f51e-d9cd-47bb-aaf0-bff31c4726ec 旧值=999 新值=3
-post 9ca80cd6-c7cb-48be-b7cd-15c67223cd3e 旧值=12 新值=0
+post 96623350-15d6-4195-910e-a9d23cc1afc1 旧值=999 新值=3
+post d996348d-caf9-4733-b467-30327084d3f9 旧值=12 新值=0
 待修正 2 条（dry-run，加 --apply 落库）
 EXIT=0
 $ python -m app.cli likes reconcile --site-id demo-reconcile --apply
 站点 demo-reconcile：扫描动态 3 条，差异 2 条
-post 4054f51e-d9cd-47bb-aaf0-bff31c4726ec 旧值=999 新值=3
-post 9ca80cd6-c7cb-48be-b7cd-15c67223cd3e 旧值=12 新值=0
+post 96623350-15d6-4195-910e-a9d23cc1afc1 旧值=999 新值=3
+post d996348d-caf9-4733-b467-30327084d3f9 旧值=12 新值=0
 修正 2 条
 EXIT=0
 $ python -m app.cli likes reconcile --site-id demo-reconcile --apply   # 再跑一次确认无差异
