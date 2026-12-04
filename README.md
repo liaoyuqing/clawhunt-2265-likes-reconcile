@@ -76,7 +76,7 @@ uvicorn app.main:app --port 8000
 1. **一件事一行**：`member_post_likes` 的唯一约束落在 `(post_id, member_id)`，取消点赞是写 `deleted_at` 软删，重新点赞把 `deleted_at` 置回 NULL，全程只有一行，不存在「有效点赞 2 条」的中间态。
 2. **并发只加一次**：点赞用 `INSERT ... ON CONFLICT (post_id, member_id) DO UPDATE SET deleted_at = NULL WHERE member_post_likes.deleted_at IS NOT NULL RETURNING id`，只有真正从「未点赞」变为「点赞」的请求能拿到返回行，也只有它执行 `UPDATE member_posts SET like_count = like_count + 1`。10 个并发请求里其余 9 个在冲突分支等待首个事务提交，`WHERE` 求值为假、不返回行，因此计数只加 1。
 3. **同事务**：点赞记录与 `like_count` 的变更在同一个数据库事务内提交，失败一起回滚；对账脚本因此可以按记录重算。
-4. **频率限制**：Redis ZSET 记录每次操作时间戳，单个 Lua EVAL 原子地清理窗口外成员、计数、写入并续期，60 秒滑动窗口内第 31 次返回 429；并发请求不会各自读到旧计数再各自放行，30 是硬上限。相比按整分钟分桶的固定窗口，不会在分钟边界放行双倍请求。键带 `PEXPIRE`，不会出现永久计数。
+- **频率限制**：Redis ZSET 记录每次操作时间戳，单个 Lua EVAL 原子地清理窗口外成员、计数、写入并续期，60 秒滑动窗口内第 31 次返回 429；并发请求不会各自读到旧计数再各自放行，30 是硬上限。相比按整分钟分桶的固定窗口，不会在分钟边界放行双倍请求。键带 `PEXPIRE`，不会出现永久计数。`X-RateLimit-Reset` 在放行与拒绝路径用同一算法：窗口内最早一条的分数 + 60 秒 - 当前时刻，向上取整到秒，表示「窗口何时重新有空位」，因此连续请求时它会递减，不是常数 60。
 5. **点赞不触发订阅消息**：代码中没有任何消息推送调用，符合本单「避免打扰作者」的要求。
 
 ## 7. 每日对账脚本
@@ -93,7 +93,7 @@ python -m app.cli likes reconcile --site-id <site> --apply    # 落库修正
 测试直接连真实 PostgreSQL 16 与真实 Redis（不使用 sqlite 或内存缓存替代），每个会话先由 Alembic 重建 schema。
 
 ```bash
-pytest -q                        # 26 passed（需要 PostgreSQL 16 + Redis）
+pytest -q                        # 27 passed（需要 PostgreSQL 16 + Redis）
 python scripts/offline_selfcheck.py  # 离线自检（不需要 PG/Redis）
 python scripts/run_checks.py     # 迁移 + 测试 + 并发/限流/对账探针 + AC 对照 + 文本卫生扫描
 ```
@@ -104,7 +104,7 @@ python scripts/run_checks.py     # 迁移 + 测试 + 并发/限流/对账探针 
 | --- | --- |
 | `docs/checks/versions.log` | Python / 依赖 / PostgreSQL 16 / Redis 版本 |
 | `docs/checks/offline-selfcheck.log` | 纯 Python 规则级自检的逐项 CASE/EXPECT/ACTUAL 与末行 OFFLINE_SELFCHECK_OK |
-| `docs/checks/pytest.log` | 26 个用例逐条结果与汇总 |
+| `docs/checks/pytest.log` | 27 个用例逐条结果与汇总 |
 | `docs/checks/concurrency.log` | HTTP 层 10 并发、数据库层 10 连接并发、10 连接并发取消、40 并发限流 hit，逐条返回与最终计数/行数 |
 | `docs/checks/rate-limit.log` | 连续 30 次 200、第 31 次 429 与 `X-RateLimit-Reset` |
 | `docs/checks/reconcile.log` | 改错计数 999 / 12 的对账 dry-run、`--apply` 与二次对账输出 |
@@ -119,7 +119,7 @@ python scripts/run_checks.py     # 迁移 + 测试 + 并发/限流/对账探针 
 
 并发用例有三种独立形态：`tests/test_like_concurrency.py` 用 `asyncio.gather` 同时发 10 个 HTTP 请求（FastAPI 同步端点在线程池执行），另用 10 条独立数据库连接 + 线程屏障同时进入写路径，并用同样方式并发取消 1 条有效点赞；`scripts/concurrency_probe.py` 把三种形态的逐条结果写进证据文件，分别断言点赞后 `like_count = 1`/有效行 1/总行 1、取消后 `like_count = 0`/有效行 0/总行 1。
 
-限流并发：`tests/test_rate_limit.py::test_concurrent_hits_respect_limit` 与 `scripts/concurrency_probe.py` D 段在空窗口下同时发 40 个 hit，断言恰好 30 个放行、10 个拒绝、`ZCARD = 30`。计数在单条 Lua EVAL 内完成，由 Redis 单线程原子执行，不是 GET/SET + INCR 的读改写。
+限流并发：`tests/test_rate_limit.py::test_concurrent_hits_respect_limit` 与 `scripts/concurrency_probe.py` D 段在空窗口下同时发 40 个 hit，断言恰好 30 个放行、10 个拒绝、`ZCARD = 30`。计数在单条 Lua EVAL 内完成，由 Redis 单线程原子执行，不是 GET/SET + INCR 的读改写。另有 `test_allowed_reset_reflects_remaining_window`：连续两次 200 的 reset 单调不增，间隔 1.05 秒后第二次小于 60。
 
 ## 9. 对接点
 
@@ -130,6 +130,6 @@ python scripts/run_checks.py     # 迁移 + 测试 + 并发/限流/对账探针 
 ## 10. 边界与说明
 
 - 对账按「有效点赞记录」为准重算，属于最终一致兜底；接口路径上的计数在同事务内维护，正常不会产生漂移。
-- 频率限制的窗口是 60 秒滑动窗口，`X-RateLimit-Reset` 为距最早一次操作过期的秒数。
+- 频率限制的窗口是 60 秒滑动窗口，`X-RateLimit-Reset` 为窗口内最早一次操作滑出的秒数（放行与拒绝路径同一算法，向上取整，最小 1）。
 - Redis 不可用时默认降级放行（响应头 `X-RateLimit-Degraded: 1`），可用 `RATE_LIMIT_FAIL_OPEN=0` 改为严格拒绝；该取舍写在 `app/rate_limit.py` 的注释里。
 - 所有测试数据均为虚构，仓库不包含客户名称、真实个人信息与任何平台密钥。

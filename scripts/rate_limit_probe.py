@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import sys
+import time
 import uuid
 from datetime import datetime
 from pathlib import Path
@@ -44,11 +45,15 @@ def main() -> int:
         for index in range(1, 31):
             response = client.put(f"/api/mini/posts/{post_id}/like", headers=headers)
             statuses.append(response.status_code)
-            if index in (1, 30):
+            if index in (1, 2, 30):
                 lines.append(
                     f"req={index:02d} status={response.status_code} "
-                    f"remaining={response.headers.get('X-RateLimit-Remaining')} like_count={response.json().get('like_count')}"
+                    f"remaining={response.headers.get('X-RateLimit-Remaining')} "
+                    f"reset_seconds={response.headers.get('X-RateLimit-Reset')} "
+                    f"like_count={response.json().get('like_count')}"
                 )
+            if index == 1:
+                time.sleep(1.05)  # 让第二次请求落在同一窗口，reset 可见地变小
         limited = client.put(f"/api/mini/posts/{post_id}/like", headers=headers)
     lines.append(
         f"req=31 status={limited.status_code} remaining={limited.headers.get('X-RateLimit-Remaining')} "

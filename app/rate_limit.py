@@ -39,7 +39,13 @@ if count >= limit then
 end
 redis.call('ZADD', key, now, ARGV[4])
 redis.call('PEXPIRE', key, window)
-return {1, count + 1, math.ceil(window / 1000)}
+-- 放行路径同样算真实剩余：取窗口内最早一条，它滑出的时刻就是窗口重开的时刻。
+local oldest = redis.call('ZRANGE', key, 0, 0, 'WITHSCORES')
+local reset_ms = window
+if oldest[2] then
+  reset_ms = tonumber(oldest[2]) + window - now
+end
+return {1, count + 1, math.max(1, math.ceil(reset_ms / 1000))}
 """
 
 

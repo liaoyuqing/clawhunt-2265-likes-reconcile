@@ -41,16 +41,18 @@ AC4 | 已软删动态与其它站点不被对账改写 | 5 / 9 | 5 / 9 | docs/ch
 AC4 | 对账 --apply 末行输出 | 修正 2 条 | 修正 2 条 | docs/checks/reconcile.log
 AC4 | 改错计数修正结果 | 3 / 0 | 3 / 0 | docs/checks/reconcile.log
 限流 | 第 31 次操作返回码 | 429 | 429 | docs/checks/pytest.log
-限流 | 429 响应 X-RateLimit-Reset（秒） | 1..60 | 37 | docs/checks/pytest.log
+限流 | 429 响应 X-RateLimit-Reset（秒） | 1..60 | 42 | docs/checks/pytest.log
 限流 | 429 后 like_count 未被改动 | 1 | 1 | docs/checks/pytest.log
 限流 | 另一个会员不受前一会员窗口影响 | 200 | 200 | docs/checks/pytest.log
 限流 | 窗口键 TTL（秒） | 0 < ttl <= 60 | 59 | docs/checks/pytest.log
+限流 | 连续两次 200 的 reset 单调不增 | second <= first | 60 -> 59 | docs/checks/pytest.log
+限流 | 第二次 200 的 reset < 60 | < 60 | 59 | docs/checks/pytest.log
 限流 | 40 并发 hit 的放行/拒绝数 | 30 / 10 | 30 / 10 | docs/checks/pytest.log
 限流 | 40 并发 hit 后窗口 ZCARD | 30 | 30 | docs/checks/pytest.log
 限流 | 单条 Lua EVAL 的硬上限 | 30 | 30 | docs/checks/pytest.log
 限流 | 空窗口 40 并发 hit 放行/拒绝数 | 30 / 10 | 30 / 10 | docs/checks/concurrency.log
 限流 | 40 并发 hit 后 ZCARD | 30 | 30 | docs/checks/concurrency.log
 限流 | 第 31 次操作返回码 | 429 | 429 | docs/checks/rate-limit.log
-RESULT: PASS rows=50 missing=[]
+RESULT: PASS rows=52 missing=[]
 AC_STATES_OK
 EXIT=0

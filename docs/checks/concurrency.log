@@ -1,5 +1,5 @@
 == step: concurrency ==
-# 并发点赞实测 2026-12-05T01:21:21
+# 并发点赞实测 2026-12-05T01:38:11
 # 接口：PUT /api/mini/posts/{id}/like；数据库：PostgreSQL 16；缓存：Redis
 ## A. HTTP 层：同一会员 10 个并发请求（asyncio.gather，同步端点在线程池执行）
 req=01 status=200 liked=True like_count=1

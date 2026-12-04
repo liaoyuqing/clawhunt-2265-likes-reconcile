@@ -80,6 +80,26 @@ def test_window_key_expires(client, make_post):
     assert 0 < ttl <= 60
     record("限流", "窗口键 TTL（秒）", "0 < ttl <= 60", ttl)
 
+def test_allowed_reset_reflects_remaining_window(client, make_post):
+    """放行分支的 reset 不是常数 60：连续两次 200，第二次更小。"""
+    post = make_post(like_count=0)
+    member = new_member()
+    hdrs = headers(member, post.site_id)
+
+    first = client.put(f"/api/mini/posts/{post.id}/like", headers=hdrs)
+    assert first.status_code == 200
+    first_reset = int(first.headers["X-RateLimit-Reset"])
+    time.sleep(1.05)
+    second = client.put(f"/api/mini/posts/{post.id}/like", headers=hdrs)
+    assert second.status_code == 200
+    second_reset = int(second.headers["X-RateLimit-Reset"])
+
+    assert second_reset <= first_reset, (first_reset, second_reset)
+    assert second_reset < 60, (first_reset, second_reset)
+    record("限流", "连续两次 200 的 reset 单调不增", "second <= first", f"{first_reset} -> {second_reset}")
+    record("限流", "第二次 200 的 reset < 60", "< 60", second_reset)
+
+
 def test_concurrent_hits_respect_limit():
     """空窗口下 40 个并发 hit：恰好 30 个放行、10 个拒绝，ZCARD=30。
 
