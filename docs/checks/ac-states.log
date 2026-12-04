@@ -1,0 +1,47 @@
+== step: ac-states ==
+# AC 状态对照（数值由 tests/ 与 scripts/ 实测写入 measured.jsonl，本文件只做汇总）
+AC | 状态项 | 期望值 | 实测值 | 证据文件
+AC1 | 并发 10 次 PUT 的返回码 | 10x200 | 10x200 | docs/checks/pytest.log
+AC1 | 并发 10 次 PUT 各自看到的 like_count | 均为 1 | [1, 1, 1, 1, 1, 1, 1, 1, 1, 1] | docs/checks/pytest.log
+AC1 | 并发后数据库 like_count | 1 | 1 | docs/checks/pytest.log
+AC1 | 并发后有效点赞记录数 | 1 | 1 | docs/checks/pytest.log
+AC1 | 并发后点赞记录总行数 | 1 | 1 | docs/checks/pytest.log
+AC1 | 10 连接并发后 like_count | 1 | 1 | docs/checks/pytest.log
+AC1 | 10 连接并发后各连接返回值 | 均为 (True, 1) | [(True, 1)] | docs/checks/pytest.log
+AC1 | 软删记录上并发点赞后 like_count | 1 | 1 | docs/checks/pytest.log
+AC1 | HTTP 层 10 并发后 like_count / 有效记录 | 1 / 1 | 1 / 1 | docs/checks/concurrency.log
+AC1 | 数据库层 10 连接并发后 like_count / 有效记录 | 1 / 1 | 1 / 1 | docs/checks/concurrency.log
+AC2 | 重复点赞后 like_count | 1 | 1 | docs/checks/pytest.log
+AC2 | 重复点赞后有效点赞记录数 | 1 | 1 | docs/checks/pytest.log
+AC2 | 点赞-取消-再点赞后 like_count | 1 | 1 | docs/checks/pytest.log
+AC2 | 点赞-取消-再点赞后有效记录数 | 1 | 1 | docs/checks/pytest.log
+AC2 | 点赞记录总行数（软删复用一行） | 1 | 1 | docs/checks/pytest.log
+AC2 | 再次点赞返回体 | {"liked":true,"like_count":1} | {"liked":true,"like_count":1} | docs/checks/pytest.log
+AC2 | 计数为 0 时取消后的 like_count（约束 like_count >= 0） | 0 | 0 | docs/checks/pytest.log
+AC3 | status=removed 点赞返回码 | 404 | 404 | docs/checks/pytest.log
+AC3 | removed 响应体不含动态标题 | 不含 | 不含 | docs/checks/pytest.log
+AC3 | status=rejected 点赞返回码 | 404 | 404 | docs/checks/pytest.log
+AC3 | status=draft 点赞返回码 | 404 | 404 | docs/checks/pytest.log
+AC3 | 已软删动态点赞返回码 | 404 | 404 | docs/checks/pytest.log
+AC3 | 不存在的动态点赞返回码 | 404 | 404 | docs/checks/pytest.log
+AC3 | 跨站点点赞返回码（租户隔离） | 404 | 404 | docs/checks/pytest.log
+AC3 | 对照组：published 点赞返回码 | 200 | 200 | docs/checks/pytest.log
+AC4 | 对账 --apply 末行输出 | 修正 2 条 | 修正 2 条 | docs/checks/pytest.log
+AC4 | 对账修正后 999 -> 实际有效点赞数 | 2 | 2 | docs/checks/pytest.log
+AC4 | 对账修正后 7 -> 实际有效点赞数 | 0 | 0 | docs/checks/pytest.log
+AC4 | 再次对账末行输出 | 修正 0 条 | 修正 0 条 | docs/checks/pytest.log
+AC4 | 与真实记录一致的行未被改动 | 1 | 1 | docs/checks/pytest.log
+AC4 | dry-run 默认不写库 | 42 | 42 | docs/checks/pytest.log
+AC4 | 脏值 -5 对账后 like_count | 1 | 1 | docs/checks/pytest.log
+AC4 | 已软删动态与其它站点不被对账改写 | 5 / 9 | 5 / 9 | docs/checks/pytest.log
+AC4 | 对账 --apply 末行输出 | 修正 2 条 | 修正 2 条 | docs/checks/reconcile.log
+AC4 | 改错计数修正结果 | 3 / 0 | 3 / 0 | docs/checks/reconcile.log
+限流 | 第 31 次操作返回码 | 429 | 429 | docs/checks/pytest.log
+限流 | 429 响应 X-RateLimit-Reset（秒） | 1..60 | 38 | docs/checks/pytest.log
+限流 | 429 后 like_count 未被改动 | 1 | 1 | docs/checks/pytest.log
+限流 | 另一个会员不受前一会员窗口影响 | 200 | 200 | docs/checks/pytest.log
+限流 | 窗口键 TTL（秒） | 0 < ttl <= 60 | 59 | docs/checks/pytest.log
+限流 | 第 31 次操作返回码 | 429 | 429 | docs/checks/rate-limit.log
+RESULT: PASS rows=41 missing=[]
+AC_STATES_OK
+EXIT=0

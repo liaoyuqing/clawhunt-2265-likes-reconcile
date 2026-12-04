@@ -1,0 +1,2 @@
+== step: alembic upgrade head ==
+SCHEMA RESET + upgrade to head: EXIT=0

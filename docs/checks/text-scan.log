@@ -1,0 +1,6 @@
+== step: text-scan ==
+# 交付物文本卫生扫描（命中只记文件与行号，不打印字符串本体）
+# files=46 patterns=11
+hits=0
+TEXT_SCAN_OK
+EXIT=0

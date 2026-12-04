@@ -1,0 +1,27 @@
+== step: reconcile ==
+# 对账实测 2026-12-04T23:42:22
+# 站点 demo-reconcile：3 条动态，其中 2 条计数被直接改错（999、12），1 条正确（2）
+$ python -m app.cli likes reconcile --site-id demo-reconcile
+站点 demo-reconcile：扫描动态 3 条，差异 2 条
+post 4054f51e-d9cd-47bb-aaf0-bff31c4726ec 旧值=999 新值=3
+post 9ca80cd6-c7cb-48be-b7cd-15c67223cd3e 旧值=12 新值=0
+待修正 2 条（dry-run，加 --apply 落库）
+EXIT=0
+$ python -m app.cli likes reconcile --site-id demo-reconcile --apply
+站点 demo-reconcile：扫描动态 3 条，差异 2 条
+post 4054f51e-d9cd-47bb-aaf0-bff31c4726ec 旧值=999 新值=3
+post 9ca80cd6-c7cb-48be-b7cd-15c67223cd3e 旧值=12 新值=0
+修正 2 条
+EXIT=0
+$ python -m app.cli likes reconcile --site-id demo-reconcile --apply   # 再跑一次确认无差异
+站点 demo-reconcile：扫描动态 3 条，差异 0 条
+修正 0 条
+EXIT=0
+db like_count: 999 修正后=3 / 12 修正后=0 / 正确行=2
+dry-run last line: 待修正 2 条（dry-run，加 --apply 落库）
+apply last line: 修正 2 条
+RESULT: PASS
+RECONCILE_OK
+[MEASURED] AC4 | 对账 --apply 末行输出 | expected=修正 2 条 | actual=修正 2 条
+[MEASURED] AC4 | 改错计数修正结果 | expected=3 / 0 | actual=3 / 0
+EXIT=0

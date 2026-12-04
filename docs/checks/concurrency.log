@@ -1,0 +1,34 @@
+== step: concurrency ==
+# 并发点赞实测 2026-12-04T23:41:39
+# 接口：PUT /api/mini/posts/{id}/like；数据库：PostgreSQL 16；缓存：Redis
+## A. HTTP 层：同一会员 10 个并发请求（asyncio.gather，同步端点在线程池执行）
+req=01 status=200 liked=True like_count=1
+req=02 status=200 liked=True like_count=1
+req=03 status=200 liked=True like_count=1
+req=04 status=200 liked=True like_count=1
+req=05 status=200 liked=True like_count=1
+req=06 status=200 liked=True like_count=1
+req=07 status=200 liked=True like_count=1
+req=08 status=200 liked=True like_count=1
+req=09 status=200 liked=True like_count=1
+req=10 status=200 liked=True like_count=1
+db like_count=1 total_rows=1 active_rows=1
+A_RESULT=PASS
+## B. 数据库层：10 条独立连接 + 线程屏障同时进入点赞写路径
+thread=01 result=(liked=True, like_count=1)
+thread=02 result=(liked=True, like_count=1)
+thread=03 result=(liked=True, like_count=1)
+thread=04 result=(liked=True, like_count=1)
+thread=05 result=(liked=True, like_count=1)
+thread=06 result=(liked=True, like_count=1)
+thread=07 result=(liked=True, like_count=1)
+thread=08 result=(liked=True, like_count=1)
+thread=09 result=(liked=True, like_count=1)
+thread=10 result=(liked=True, like_count=1)
+db like_count=1 total_rows=1 active_rows=1
+B_RESULT=PASS
+RESULT: PASS
+CONCURRENCY_OK
+[MEASURED] AC1 | HTTP 层 10 并发后 like_count / 有效记录 | expected=1 / 1 | actual=1 / 1
+[MEASURED] AC1 | 数据库层 10 连接并发后 like_count / 有效记录 | expected=1 / 1 | actual=1 / 1
+EXIT=0
