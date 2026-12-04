@@ -27,5 +27,5 @@ tests/test_rate_limit.py::test_thirty_first_operation_returns_429 PASSED [ 91%]
 tests/test_rate_limit.py::test_limit_is_per_member PASSED                [ 95%]
 tests/test_rate_limit.py::test_window_key_expires PASSED                 [100%]
 
-======================== 24 passed in 84.83s (0:01:24) ========================
+======================== 24 passed in 92.35s (0:01:32) ========================
 EXIT=0

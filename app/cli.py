@@ -74,7 +74,21 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _force_utf8_stdio() -> None:
+    """子进程 stdout/stderr 被重定向到管道时，Windows 默认用 cp936 输出，
+    与调用方按 utf-8 解码不一致（中文变成乱码）。这里统一改为 utf-8。"""
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is None:
+            continue
+        try:
+            reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
+
+
 def main(argv: list[str] | None = None) -> int:
+    _force_utf8_stdio()
     args = build_parser().parse_args(argv)
     if args.group == "likes" and args.action == "reconcile":
         return reconcile(args.site_id, args.apply)

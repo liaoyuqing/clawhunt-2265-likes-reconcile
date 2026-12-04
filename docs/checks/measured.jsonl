@@ -30,7 +30,7 @@
 {"ac": "AC3", "item": "跨站点点赞返回码（租户隔离）", "expected": "404", "actual": "404", "evidence": "docs/checks/pytest.log"}
 {"ac": "AC3", "item": "对照组：published 点赞返回码", "expected": "200", "actual": "200", "evidence": "docs/checks/pytest.log"}
 {"ac": "限流", "item": "第 31 次操作返回码", "expected": "429", "actual": "429", "evidence": "docs/checks/pytest.log"}
-{"ac": "限流", "item": "429 响应 X-RateLimit-Reset（秒）", "expected": "1..60", "actual": "42", "evidence": "docs/checks/pytest.log"}
+{"ac": "限流", "item": "429 响应 X-RateLimit-Reset（秒）", "expected": "1..60", "actual": "40", "evidence": "docs/checks/pytest.log"}
 {"ac": "限流", "item": "429 后 like_count 未被改动", "expected": "1", "actual": "1", "evidence": "docs/checks/pytest.log"}
 {"ac": "限流", "item": "另一个会员不受前一会员窗口影响", "expected": "200", "actual": "200", "evidence": "docs/checks/pytest.log"}
 {"ac": "限流", "item": "窗口键 TTL（秒）", "expected": "0 < ttl <= 60", "actual": "59", "evidence": "docs/checks/pytest.log"}

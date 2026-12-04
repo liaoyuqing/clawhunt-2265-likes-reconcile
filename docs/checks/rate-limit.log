@@ -1,5 +1,5 @@
 == step: rate-limit ==
-# 频率限制实测 2026-12-05T00:11:07
+# 频率限制实测 2026-12-05T00:56:07
 # 规则：同一会员 60 秒滑动窗口内最多 30 次点赞操作；接口 PUT /api/mini/posts/{id}/like
 req=01 status=200 remaining=29 like_count=1
 req=30 status=200 remaining=0 like_count=1
